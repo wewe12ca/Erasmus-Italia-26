@@ -1,4 +1,4 @@
-# Erasmus Italia 26
+# ITALIA 2026 🇮🇹
 
 Galería privada de fotos y vídeos cortos del Erasmus, solo para el grupo.
 Cada compañera entra con su propia cuenta (correo y contraseña) y solo ve

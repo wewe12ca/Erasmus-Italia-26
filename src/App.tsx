@@ -1,4 +1,4 @@
-// Erasmus Italia 26 — galería privada de fotos del grupo.
+// ITALIA 2026 🇮🇹 — galería privada de fotos del grupo.
 //
 // Versión standalone para Vercel. Flujo: una pantalla de acceso pide la
 // cuenta personal de cada compañera (correo y contraseña de Supabase;
@@ -496,9 +496,9 @@ function Gate({
           GALERÍA PRIVADA DEL GRUPO
         </p>
         <h1 className="font-display mt-3 text-center text-5xl font-extrabold leading-tight">
-          Erasmus
+          ITALIA
           <br />
-          Italia 26
+          2026 🇮🇹
         </h1>
         <div className="mx-auto mt-5 flex w-40 overflow-hidden rounded-full" aria-hidden="true">
           <span className="h-1.5 flex-1 bg-[#008c45]" />
@@ -690,9 +690,9 @@ function ServerConfigScreen({
           GALERÍA PRIVADA DEL GRUPO
         </p>
         <h1 className="font-display mt-3 text-center text-5xl font-extrabold leading-tight">
-          Erasmus
+          ITALIA
           <br />
-          Italia 26
+          2026 🇮🇹
         </h1>
         <div className="mx-auto mt-5 flex w-40 overflow-hidden rounded-full" aria-hidden="true">
           <span className="h-1.5 flex-1 bg-[#008c45]" />
@@ -1263,8 +1263,8 @@ function Gallery({
     >
       <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)] pt-safe">
         <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-3">
-          <h1 className="font-display text-2xl font-extrabold leading-none">
-            Italia&nbsp;26
+          <h1 className="font-display whitespace-nowrap text-xl font-extrabold leading-none sm:text-2xl">
+            ITALIA&nbsp;2026&nbsp;🇮🇹
           </h1>
           <span className="hidden text-sm text-[var(--dim)] sm:inline">
             {gallery.data

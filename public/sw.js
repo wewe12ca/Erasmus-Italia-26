@@ -1,4 +1,4 @@
-// Service worker de Erasmus Italia 26.
+// Service worker de ITALIA 2026 🇮🇹.
 //
 // Solo cachea la carcasa de la app (HTML y archivos estáticos con hash)
 // para que se pueda instalar y abrir rápido. Nunca cachea /api ni las

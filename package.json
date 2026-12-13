@@ -5,7 +5,7 @@
     "react-dom": "19.2.5",
     "zod": "4.4.3"
   },
-  "description": "Galería privada de fotos y vídeos del Erasmus Italia 26: cuentas Supabase, Cloudinary privado con URLs firmadas y subida en lote comprimida.",
+  "description": "Galería privada de fotos y vídeos de ITALIA 2026 🇮🇹: cuentas Supabase, Cloudinary privado con URLs firmadas y subida en lote comprimida.",
   "devDependencies": {
     "@tailwindcss/vite": "4.1.13",
     "@types/node": "^22.10.0",
