@@ -3282,6 +3282,8 @@ function SettingsModal({
 
         {isOrganizer && <MembersSection token={token} />}
 
+        {/* Solo la organizadora: las compañeras no ven estos textos. */}
+        {isOrganizer && (
         <div className="border-t border-[var(--border)] pt-4">
           <p className="mb-1 text-sm font-medium">Fotos y vídeos privados en Cloudinary</p>
           <p className="text-sm text-[var(--dim)]">
@@ -3325,6 +3327,7 @@ function SettingsModal({
             </div>
           )}
         </div>
+        )}
 
         {message && (
           <p role="status" className="text-sm font-medium text-[var(--accent)]">
