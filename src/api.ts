@@ -158,6 +158,9 @@ export const api = {
   signIn: (args: { email: string; password: string }) =>
     call<SessionResult>("signIn", args),
 
+  requestPasswordReset: (args: { email: string }) =>
+    call<{ ok: true }>("requestPasswordReset", args),
+
   refreshSession: (args: { refreshToken: string }) =>
     call<SessionResult>("refreshSession", args),
 

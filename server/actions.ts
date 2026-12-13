@@ -1072,6 +1072,30 @@ const actions = {
     },
   },
 
+  requestPasswordReset: {
+    schema: z.object({ email: emailField }),
+    handler: async (args: { email: string }) => {
+      const { status, json } = await sbAuth("POST", "/auth/v1/recover", {
+        body: { email: args.email },
+      });
+      if (status >= 400) {
+        const raw = sbErrorMessage(json);
+        if (status === 429 || /rate|security purposes|too many/i.test(raw)) {
+          throw new ActionError(
+            "Se han pedido demasiados correos seguidos. Espera un minuto y prueba otra vez.",
+            429,
+          );
+        }
+        throw new ActionError(
+          "No se pudo enviar el correo de restablecimiento. Inténtalo de nuevo en un momento.",
+        );
+      }
+      // Supabase responde igual exista o no la cuenta, para no filtrar
+      // qué correos están registrados; la app hace lo mismo.
+      return { ok: true as const };
+    },
+  },
+
   refreshSession: {
     schema: z.object({ refreshToken: z.string().min(10).max(4096) }),
     handler: async (args: { refreshToken: string }): Promise<SessionOut> => {

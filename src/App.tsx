@@ -33,6 +33,7 @@ const FIELDS = {
     email: { maxLength: 200, required: true },
     password: { minLength: 6, maxLength: 128, required: true },
   },
+  requestPasswordReset: { email: { maxLength: 200, required: true } },
   listPhotos: { query: { maxLength: 120 } },
   createAlbum: { name: { maxLength: 80, required: true } },
   renameAlbum: { name: { maxLength: 80, required: true } },
@@ -168,6 +169,52 @@ function loadSession(): Session | null {
   return null;
 }
 
+
+type RecoveryLink = { accessToken: string; refreshToken: string; expiresAt: number };
+
+/** Enlace de «¿ha olvidado su clave?»: Supabase devuelve a la app con los
+ * tokens en el fragmento (#access_token=…&type=recovery). Se recogen una
+ * sola vez al abrir y se limpia la dirección para que no queden a la
+ * vista ni en el historial. */
+function takeRecoveryLink(): { link: RecoveryLink | null; error: string } {
+  try {
+    const hash = window.location.hash.replace(/^#/, "");
+    if (!hash) return { link: null, error: "" };
+    const params = new URLSearchParams(hash);
+    const type = params.get("type");
+    if (type !== "recovery" && !params.get("error_description")) {
+      return { link: null, error: "" };
+    }
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + window.location.search,
+    );
+    const accessToken = params.get("access_token") ?? "";
+    const refreshToken = params.get("refresh_token") ?? "";
+    const expiresIn = Number(params.get("expires_in") ?? "");
+    if (type === "recovery" && accessToken && refreshToken) {
+      return {
+        link: {
+          accessToken,
+          refreshToken,
+          expiresAt:
+            Date.now() +
+            (Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : 3600) * 1000,
+        },
+        error: "",
+      };
+    }
+    return {
+      link: null,
+      error:
+        "El enlace del correo ha caducado o ya se ha usado. Si era para restablecer tu contraseña, escribe tu correo y pulsa «¿ha olvidado su clave?» para recibir uno nuevo.",
+    };
+  } catch {
+    return { link: null, error: "" };
+  }
+}
+
 export function App() {
   const queryClient = useQueryClient();
   const config = useQuery({
@@ -181,6 +228,10 @@ export function App() {
     return loadSession();
   });
   const [booting, setBooting] = useState(true);
+  // Enlace del correo de «¿ha olvidado su clave?», si se ha llegado
+  // desde él: primero se crea la clave nueva y después se entra.
+  const [recovery] = useState(takeRecoveryLink);
+  const [recoveryDone, setRecoveryDone] = useState(false);
   const sessionRef = useRef(session);
   sessionRef.current = session;
   // Crear una cuenta no da acceso: solo entra la organizadora y los correos
@@ -279,11 +330,24 @@ export function App() {
     return <ServerConfigScreen missing={config.data.missing} />;
   }
 
+  if (recovery.link && !recoveryDone) {
+    return (
+      <ResetPasswordScreen
+        link={recovery.link}
+        onDone={(next) => {
+          setRecoveryDone(true);
+          persist(next);
+        }}
+        onCancel={() => setRecoveryDone(true)}
+      />
+    );
+  }
+
   if (!session) {
     return (
       <Gate
-        cloudinaryConfigured={config.data.cloudinaryConfigured}
         onSignedIn={(next) => persist(next)}
+        initialError={recovery.error}
       />
     );
   }
@@ -399,19 +463,20 @@ function AccessPendingScreen({
 }
 
 function Gate({
-  cloudinaryConfigured,
   onSignedIn,
+  initialError = "",
 }: {
-  cloudinaryConfigured: boolean;
   onSignedIn: (session: Session) => void;
+  initialError?: string;
 }) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [nameInput, setNameInput] = useState("");
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
   const [confirmInput, setConfirmInput] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   const [notice, setNotice] = useState("");
+  const [resetSentTo, setResetSentTo] = useState("");
 
   const signIn = useMutation({
     mutationFn: () => api.signIn({ email: emailInput.trim(), password: passwordInput }),
@@ -449,6 +514,38 @@ function Gate({
     onError: (err) =>
       setError(err instanceof Error ? err.message : "No se pudo crear la cuenta."),
   });
+
+  const requestReset = useMutation({
+    mutationFn: (email: string) => api.requestPasswordReset({ email }),
+    onSuccess: (_data, email) => {
+      setError("");
+      setResetSentTo(email);
+      setNotice(
+        `Si existe una cuenta con ${email}, te hemos enviado un correo para restablecer tu contraseña. Revisa tu bandeja de entrada (y la carpeta de spam) y pulsa el enlace para crear una clave nueva.`,
+      );
+    },
+    onError: (err) =>
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo enviar el correo. Inténtalo de nuevo.",
+      ),
+  });
+
+  const forgotPassword = () => {
+    const email = emailInput.trim();
+    if (!email || !email.includes("@")) {
+      setNotice("");
+      setError(
+        "Escribe primero tu correo arriba y luego pulsa «¿ha olvidado su clave?» para recibir el enlace de restablecimiento.",
+      );
+      document.getElementById("gate-email")?.focus();
+      return;
+    }
+    setError("");
+    setNotice("");
+    requestReset.mutate(email);
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -659,17 +756,188 @@ function Gate({
         <div className="mt-8 flex justify-center">
           <InstallButton />
         </div>
-        <p className="mt-6 text-center text-xs text-[var(--dim)]">
-          {cloudinaryConfigured
-            ? "Sin una cuenta autorizada por la organizadora no se ve ni una foto ni un vídeo: están guardados privados en Cloudinary, sin enlaces públicos, y los enlaces para verlos caducan a la hora. "
-            : "La organizadora tiene que completar la conexión privada con Cloudinary al entrar; hasta entonces la galería no se abre. "}
-          Si olvidas tu contraseña, puedes cambiarla desde Ajustes cuando
-          estés dentro; si no puedes entrar, avisa a la organizadora del grupo.
-        </p>
+
+        <div className="mt-4 flex justify-center">
+          <button
+            type="button"
+            disabled={
+              requestReset.isPending ||
+              signIn.isPending ||
+              signUp.isPending ||
+              (resetSentTo !== "" && resetSentTo === emailInput.trim())
+            }
+            className="rounded-full px-5 py-2 font-medium text-[var(--accent)] underline underline-offset-4 disabled:opacity-60"
+            onClick={forgotPassword}
+          >
+            {requestReset.isPending
+              ? "Enviando el correo…"
+              : resetSentTo !== "" && resetSentTo === emailInput.trim()
+                ? "Correo enviado: revisa tu bandeja de entrada"
+                : "¿ha olvidado su clave?"}
+          </button>
+        </div>
       </main>
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Nueva contraseña tras pulsar el enlace del correo                  */
+/* ------------------------------------------------------------------ */
+
+function ResetPasswordScreen({
+  link,
+  onDone,
+  onCancel,
+}: {
+  link: RecoveryLink;
+  onDone: (session: Session) => void;
+  onCancel: () => void;
+}) {
+  const [passwordInput, setPasswordInput] = useState("");
+  const [confirmInput, setConfirmInput] = useState("");
+  const [error, setError] = useState("");
+  const [changed, setChanged] = useState(false);
+
+  const save = useMutation({
+    mutationFn: async (value: string) => {
+      await api.updateAccount({ token: link.accessToken, newPassword: value });
+      // Con la clave ya cambiada, se entra directamente con la sesión
+      // del enlace; si no se puede leer la cuenta, se entra a mano.
+      try {
+        return await api.getMe({ token: link.accessToken });
+      } catch {
+        return null;
+      }
+    },
+    onSuccess: (me) => {
+      if (me) {
+        onDone({
+          accessToken: link.accessToken,
+          refreshToken: link.refreshToken,
+          expiresAt: link.expiresAt,
+          userId: me.userId,
+          email: me.email,
+          name: me.name,
+        });
+      } else {
+        setChanged(true);
+      }
+    },
+    onError: (err) => {
+      const message = err instanceof Error ? err.message : "";
+      setError(
+        /caducado|sesión/i.test(message)
+          ? "El enlace ha caducado o ya se ha usado. Vuelve a la pantalla de acceso, escribe tu correo y pulsa «¿ha olvidado su clave?» para recibir uno nuevo."
+          : message || "No se pudo cambiar la contraseña. Inténtalo de nuevo.",
+      );
+    },
+  });
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setError("");
+    if (passwordInput.length < 6) {
+      setError("La contraseña debe tener al menos 6 caracteres.");
+      return;
+    }
+    if (passwordInput !== confirmInput) {
+      setError("Las dos contraseñas no coinciden.");
+      return;
+    }
+    save.mutate(passwordInput);
+  };
+
+  return (
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <SafeAreaTopScrim backgroundColor="var(--bg)" />
+      <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-6 py-10">
+        <p className="text-center text-sm font-semibold tracking-widest text-[var(--accent)]">
+          GALERÍA PRIVADA DEL GRUPO
+        </p>
+        <h1 className="font-display mt-3 text-center text-4xl font-extrabold leading-tight">
+          Crea una contraseña nueva
+        </h1>
+        {changed ? (
+          <>
+            <p role="status" className="mt-5 text-center font-medium text-[var(--accent)]">
+              Contraseña cambiada. Ya puedes entrar con tu correo y tu clave
+              nueva.
+            </p>
+            <button
+              type="button"
+              className="mt-6 rounded-full bg-[var(--accent)] px-6 py-3 text-lg font-semibold text-[var(--on-accent)]"
+              onClick={onCancel}
+            >
+              Entrar a la galería
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="mt-5 text-center text-[var(--dim)]">
+              Has llegado desde el correo de restablecimiento. Escribe tu
+              clave nueva y entrarás directamente.
+            </p>
+            <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
+              <div>
+                <label htmlFor="reset-password" className="mb-1 block text-sm font-medium">
+                  Contraseña nueva
+                </label>
+                <input
+                  {...FIELDS.updateAccount.newPassword}
+                  id="reset-password"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Mínimo 6 caracteres"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3"
+                />
+              </div>
+              <div>
+                <label htmlFor="reset-password-confirm" className="mb-1 block text-sm font-medium">
+                  Repite la contraseña nueva
+                </label>
+                <input
+                  {...FIELDS.updateAccount.newPassword}
+                  id="reset-password-confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="La misma contraseña otra vez"
+                  value={confirmInput}
+                  onChange={(e) => setConfirmInput(e.target.value)}
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3"
+                />
+              </div>
+              {error && (
+                <p role="alert" className="text-sm font-medium text-[var(--accent-red)]">
+                  {error}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={save.isPending}
+                className="rounded-full bg-[var(--accent)] px-6 py-3 text-lg font-semibold text-[var(--on-accent)] disabled:opacity-60"
+              >
+                {save.isPending ? "Guardando…" : "Guardar la clave nueva y entrar"}
+              </button>
+            </form>
+            <div className="mt-4 flex justify-center">
+              <button
+                type="button"
+                className="rounded-full px-5 py-2 font-medium text-[var(--dim)]"
+                onClick={onCancel}
+              >
+                Volver a la pantalla de acceso
+              </button>
+            </div>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
 
 /* ------------------------------------------------------------------ */
 /* Falta configuración del servidor (variables de entorno de Vercel)  */

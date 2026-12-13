@@ -4,7 +4,13 @@ Galería privada de fotos y vídeos cortos del Erasmus, solo para el grupo.
 Cada compañera entra con su propia cuenta (correo y contraseña) y solo ve
 la galería si la organizadora ha autorizado su correo.
 
-- **Cuentas:** Supabase Auth, proyecto `erasmus-italia-26`.
+- **Cuentas:** Supabase Auth, proyecto `erasmus-italia-26`. El botón
+  «¿ha olvidado su clave?» de la pantalla de acceso envía el correo de
+  restablecimiento de Supabase; al pulsar el enlace se vuelve a la app
+  y se crea la clave nueva. Para que ese enlace (y el de confirmación
+  de cuenta) aterrice en la app, en Supabase → Authentication → URL
+  Configuration la **Site URL** tiene que ser la dirección pública de
+  la app (`https://erasmus-italia-26.vercel.app`).
 - **Fotos y vídeos:** Cloudinary (nube `zifxu9u3`, carpeta
   `erasmus-italia-26`) como archivos **authenticated**: privados, sin URL
   pública. El servidor firma cada subida y cada enlace para ver,
