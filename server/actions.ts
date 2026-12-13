@@ -35,7 +35,7 @@ import {
   needsConversionForUpload,
   signApiParams,
   type MediaKind,
-} from "./cloudinary";
+} from "./cloudinary.js";
 
 /* ------------------------------------------------------------------ */
 /* Configuración (variables de entorno)                                */

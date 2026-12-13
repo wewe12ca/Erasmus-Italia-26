@@ -7,7 +7,7 @@
 // GET /api/actions responde solo si la configuración está completa (sin
 // ningún valor secreto), para comprobar el despliegue.
 
-import { ActionError, authConfig, runAction } from "../server/actions";
+import { ActionError, authConfig, runAction } from "../server/actions.js";
 
 type ApiRequest = {
   method?: string;
